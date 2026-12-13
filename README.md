@@ -1,32 +1,29 @@
-# NEWSTRANS
-Развертывание проекта новостей на Хостер бай
-newstrans-by/
-├── README.md                          # Общая документация проекта
-├── ARCHITECTURE.md                    # Архитектура и схема развёртывания
-├── MIGRATION.md                       # План миграции на hoster.by (этот план)
-├── docker-compose.yml                 # Единый файл для VPS (WordPress + n8n + MariaDB)
-├── .gitignore                         # Исключения для Git
-├── .env.example                       # Шаблон переменных окружения
-├── wordpress/
-│   ├── Dockerfile                     # Кастомный образ WordPress (если нужен)
-│   └── wp-content/
-│       └── plugins/
-│           └── newstrans-routes/      # Плагин маршрутов
-│               ├── newstrans-routes.php
-│               └── README.md
-├── n8n/
-│   ├── workflows/
-│   │   ├── news-pipeline.json         # Основной новостной конвейер
-│   │   └── route-alerts.json          # Робот-актуализатор маршрутов
-│   └── README.md                      # Инструкция по импорту workflows
-├── scripts/
-│   ├── sync_osm_minsk.py              # Синхронизация маршрутов из OSM
-│   ├── fix_all_scheds.py              # Парсинг расписаний с kogda.by
-│   ├── sync_schedules.py              # Альтернативный парсер расписаний
-│   └── requirements.txt               # Python-зависимости
-├── caddy/
-│   └── Caddyfile                      # Конфигурация обратного прокси
-└── docs/
-    ├── setup-guide.md                 # Пошаговая инструкция развёртывания
-    ├── api-reference.md               # REST API плагина NEWSTRANS Routes
-    └── troubleshooting.md             # Решение типичных проблем
+# Создание репозитория
+mkdir newstrans-by
+cd newstrans-by
+git init
+
+# Создание структуры папок
+mkdir -p wordpress/wp-content/plugins/newstrans-routes
+mkdir -p n8n/workflows
+mkdir -p scripts
+mkdir -p caddy
+mkdir -p docs
+
+# Инициализация файлов
+touch README.md ARCHITECTURE.md MIGRATION.md
+touch docker-compose.yml .gitignore .env.example
+touch wordpress/Dockerfile
+touch n8n/README.md
+touch caddy/Caddyfile
+touch scripts/requirements.txt
+touch docs/setup-guide.md docs/api-reference.md docs/troubleshooting.md
+
+# Первый коммит
+git add .
+git commit -m "Initial commit: проект NEWSTRANS.BY - структура репозитория"
+
+# Подключение к GitHub (после создания репозитория в GitHub UI)
+git remote add origin https://github.com/<ваш-username>/newstrans-by.git
+git branch -M main
+git push -u origin main
