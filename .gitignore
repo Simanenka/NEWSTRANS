@@ -1,0 +1,8 @@
+.env
+*.env.local
+n8n_data/
+__pycache__/
+*.pyc
+venv/
+wordpress/uploads/
+.DS_Store
