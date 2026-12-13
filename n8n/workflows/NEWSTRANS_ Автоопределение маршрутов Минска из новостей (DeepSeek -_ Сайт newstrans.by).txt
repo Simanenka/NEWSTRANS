@@ -1,0 +1,214 @@
+{
+  "name": "NEWSTRANS: Автоопределение маршрутов Минска из новостей (DeepSeek -> Сайт newstrans.by)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "f438a739-9ff9-4da6-89c5-f37f4b949105",
+      "name": "Каждые 15 минут1",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://newstrans.by/wp-json/wp/v2/posts?per_page=10",
+        "options": {}
+      },
+      "id": "c402cca4-285d-490c-bbee-7122dbbcc905",
+      "name": "Свежие статьи на newstrans.by1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        304,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!Array.isArray(staticData.checkedPostIds)) staticData.checkedPostIds = [];\n\nconst checkedSet = new Set(staticData.checkedPostIds);\nconst rx = /(маршрут|автобус|троллейбус|трамвай|маршрутк|экспресс|движен|перекрыт|объезд|остановк|рейс|расписан|изменяет|закрыт|ремонт|путепровод)/i;\n\nconst decodeEntities = (str) => String(str || '')\n  .replace(/&laquo;|&raquo;|&quot;/g, '\"')\n  .replace(/&nbsp;/g, ' ')\n  .replace(/&amp;/g, '&')\n  .replace(/&#8211;|&#8212;|&ndash;|&mdash;/g, '—')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nconst out = [];\nfor (const item of $input.all()) {\n  const id = item.json.id;\n  if (!id || checkedSet.has(id)) continue;\n\n  checkedSet.add(id);\n  staticData.checkedPostIds.push(id);\n\n  const title = decodeEntities(item.json.title?.rendered || '');\n  const content = decodeEntities(item.json.content?.rendered || '');\n  const link = String(item.json.link || '');\n\n  if (rx.test(title + ' ' + content)) {\n    out.push({\n      json: {\n        post_id: id,\n        title,\n        content: content.slice(0, 2000),\n        link\n      }\n    });\n  }\n}\n\nif (staticData.checkedPostIds.length > 200) {\n  staticData.checkedPostIds = staticData.checkedPostIds.slice(-200);\n}\n\nreturn out;"
+      },
+      "id": "34fbeeda-17f9-47b2-8769-3f564a825934",
+      "name": "Фильтр новых статей об изменениях1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Сегодняшняя дата (Минск): {{ $now.setZone('Europe/Minsk').toFormat('yyyy-MM-dd') }}\n\nПроанализируй новость о транспорте Минска и извлеки структурированные данные об изменениях маршрутов.\n\nЗаголовок: {{ $json.title }}\nТекст: {{ $json.content }}\nСсылка на новость: {{ $json.link }}\n\nВерни ответ СТРОГО в формате валидного JSON без markdown-обёртки (без ```json), со следующими полями:\n{\n  \"has_changes\": true или false (true — ТОЛЬКО если изменение ещё действует или начнёт действовать в будущем. Ставь false, если движение УЖЕ восстановлено/возобновлено, перекрытие уже завершилось, либо не названы конкретные номера маршрутов),\n  \"routes\": [\"100\", \"1056-ТК\"] (массив точных номеров затронутых маршрутов в верхнем регистре, например \"100\", \"29\", \"1056-ТК\", \"64Т\"),\n  \"transport_type\": \"bus\" | \"trolleybus\" | \"tram\" | \"marshrutka\" | \"\" (тип транспорта, если он однозначно указан и относится ко всем перечисленным маршрутам; иначе пустая строка \"\"),\n  \"alert_text\": \"Краткое и понятное пассажиру предупреждение в 1–2 предложениях: что именно меняется и как теперь идёт маршрут\",\n  \"valid_until\": \"YYYY-MM-DD\" (если указана дата окончания — впиши её; если это временное ДТП, задержка или объезд без точной даты окончания — впиши сегодняшнюю дату {{ $now.setZone('Europe/Minsk').toFormat('yyyy-MM-dd') }}; пустую строку \"\" ставь только для постоянных изменений трассы/расписания),\n  \"source_url\": \"{{ $json.link }}\"\n}"
+      },
+      "id": "8111816a-6d0e-4923-8abb-25e35e13241a",
+      "name": "DeepSeek: Извлечение маршрутов1",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        768,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "model": "deepseek-flash",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "b5a1daa5-f810-4948-b209-c4aed1b7f7fe",
+      "name": "DeepSeek Chat Model1",
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1,
+      "position": [
+        816,
+        768
+      ],
+      "credentials": {
+        "deepSeekApi": {
+          "id": "uNWoq9GkykFVes5s",
+          "name": "DeepSeek account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\nfor (const item of $input.all()) {\n  let raw = String(item.json.text || item.json.output || '').trim();\n  raw = raw.replace(/^```json\\s*/i, '').replace(/^```\\s*/i, '').replace(/```$/i, '').trim();\n  try {\n    const data = JSON.parse(raw);\n    const routes = Array.isArray(data.routes)\n      ? data.routes.map(r => String(r).trim().toUpperCase()).filter(Boolean)\n      : [];\n    if (data.has_changes === true && routes.length > 0) {\n      results.push({\n        json: {\n          routes,\n          transport_type: String(data.transport_type || '').trim().toLowerCase(),\n          alert_text: String(data.alert_text || '').trim(),\n          valid_until: String(data.valid_until || '').trim(),\n          source_url: String(data.source_url || '').trim()\n        }\n      });\n    }\n  } catch (e) {\n  }\n}\nreturn results;"
+      },
+      "id": "86bce4a6-78e3-440f-a388-b70f7ca7cf0a",
+      "name": "Разбор ответа JSON1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://newstrans.by/wp-json/newstrans/v1/route-alert",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "wordpressApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ nt_route: $json.routes, transport_type: $json.transport_type, alert_text: $json.alert_text, valid_until: $json.valid_until, source_url: $json.source_url }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "189fba2c-7ece-4dd5-a6a6-2b3cdbbf493f",
+      "name": "Обновить карточки маршрутов на сайте1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1296,
+        560
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "wordpressApi": {
+          "id": "Xthela1f0dMfPURA",
+          "name": "Wordpress account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Каждые 15 минут1": {
+      "main": [
+        [
+          {
+            "node": "Свежие статьи на newstrans.by1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Свежие статьи на newstrans.by1": {
+      "main": [
+        [
+          {
+            "node": "Фильтр новых статей об изменениях1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Фильтр новых статей об изменениях1": {
+      "main": [
+        [
+          {
+            "node": "DeepSeek: Извлечение маршрутов1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek: Извлечение маршрутов1": {
+      "main": [
+        [
+          {
+            "node": "Разбор ответа JSON1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "DeepSeek: Извлечение маршрутов1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Разбор ответа JSON1": {
+      "main": [
+        [
+          {
+            "node": "Обновить карточки маршрутов на сайте1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "17fdd8ab-2ba4-49da-bf83-6e3fddbe541c",
+  "meta": {
+    "instanceId": "58384514a4888eb4a73816d0c90c0c025c48c8e8c8901a505512dcaf1d53d27e"
+  },
+  "nodeGroups": [],
+  "id": "1tZKQsuVl3ipdpGT",
+  "tags": []
+}

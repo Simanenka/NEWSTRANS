@@ -1,0 +1,604 @@
+{
+  "name": "NEWSTRANS: 35 RSS + 50 Telegram каналов (без авторизации) -> DeepSeek -> Черновики с кнопкой",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-rss-type",
+              "leftValue": "={{ $json['Тип'] }}",
+              "rightValue": "RSS",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-rss-status",
+              "leftValue": "={{ $json['Статус'] }}",
+              "rightValue": "Активен",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2fba2ee1-8874-4b02-8433-4099c0d836f0",
+      "name": "Только активные RSS (35)",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        464,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json['Ссылка / URL'] }}",
+        "options": {}
+      },
+      "id": "d2f9c429-f8b0-46dc-8e1c-6b74e08f43ae",
+      "name": "Чтение 35 RSS лент",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        704,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-tg-type",
+              "leftValue": "={{ $json['Тип'] }}",
+              "rightValue": "Telegram",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-tg-status",
+              "leftValue": "={{ $json['Статус'] }}",
+              "rightValue": "Активен",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5495ecb4-8b55-4e8d-97a4-3a2cfe14f390",
+      "name": "Только активные Telegram (50)",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        464,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = [];\nfor (const item of $input.all()) {\n  let rawUrl = (item.json['Ссылка / URL'] || '').trim();\n  const name = item.json['Название'] || 'Telegram';\n  if (!rawUrl) continue;\n  let username = rawUrl.replace(/^https?:\\/\\/(www\\.)?t\\.me\\/(s\\/)?/i, '').replace(/^@/, '').split('/')[0].split('?')[0];\n  if (username) {\n    items.push({\n      json: {\n        channelName: name,\n        username: username,\n        webUrl: `https://t.me/s/${username}`\n      }\n    });\n  }\n}\nreturn items;"
+      },
+      "id": "72e99c8e-f43b-45fb-8d7f-8e5a97bd91ac",
+      "name": "Подготовка ссылок t.me/s/",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.webUrl }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "711727eb-215a-4635-881a-940ef59d16ba",
+      "name": "Загрузка страниц Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        944,
+        288
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const posts = [];\nconst metaItems = $('Подготовка ссылок t.me/s/').all();\nconst htmlItems = $input.all();\n\nfor (let i = 0; i < htmlItems.length; i++) {\n  const html = htmlItems[i].json.data || htmlItems[i].json.body || '';\n  const meta = metaItems[i] ? metaItems[i].json : { channelName: 'Telegram', username: '' };\n  if (!html || typeof html !== 'string') continue;\n\n  const blocks = html.split('class=\"tgme_widget_message_wrap');\n  const recentBlocks = blocks.slice(-6);\n\n  for (const block of recentBlocks) {\n    const postMatch = block.match(/data-post=\"([^\"]+)\"/);\n    const textMatch = block.match(/class=\"tgme_widget_message_text[^\"]*\"[^>]*>([\\s\\S]*?)<\\/div>/);\n    if (postMatch && textMatch) {\n      const postId = postMatch[1];\n      let cleanText = textMatch[1]\n        .replace(/<br\\s*\\/?>/gi, '\\n')\n        .replace(/<[^>]+>/g, ' ')\n        .replace(/&nbsp;/g, ' ')\n        .replace(/&quot;/g, '\"')\n        .replace(/&amp;/g, '&')\n        .replace(/&lt;/g, '<')\n        .replace(/&gt;/g, '>')\n        .replace(/\\s+/g, ' ')\n        .trim();\n\n      if (cleanText.length >= 35) {\n        posts.push({\n          json: {\n            title: `[${meta.channelName}]`,\n            contentSnippet: cleanText,\n            link: `https://t.me/${postId}`\n          }\n        });\n      }\n    }\n  }\n}\nreturn posts;"
+      },
+      "id": "e1604b1b-8d1c-4ecd-9ecb-80c851e899f4",
+      "name": "Извлечение постов ТГ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!Array.isArray(staticData.seenLinks)) staticData.seenLinks = [];\n\nconst seenSet = new Set(staticData.seenLinks);\nconst rx = /(транспорт|автобус|маршрут|троллейбус|трамвай|метро|гаи|перекрыт|движен|рейс|вокзал|пдд|перевозчик|водител|пассажир|остановк|дорог|трасс|дтп|пробк|ремонт дорог|такси|поезд|электричк)/i;\n\nconst filtered = [];\nfor (const item of $input.all()) {\n  const link = String(item.json.link || item.json.guid || '').trim();\n  if (!link || seenSet.has(link)) continue;\n\n  seenSet.add(link);\n  staticData.seenLinks.push(link);\n\n  const title = String(item.json.title || '');\n  const snippet = String(item.json.contentSnippet || item.json.content || '').slice(0, 600);\n\n  if (rx.test(title + ' ' + snippet)) {\n    filtered.push({\n      json: {\n        title,\n        contentSnippet: snippet,\n        link\n      }\n    });\n  }\n}\n\nif (staticData.seenLinks.length > 400) {\n  staticData.seenLinks = staticData.seenLinks.slice(-400);\n}\n\nreturn filtered.slice(0, 10);\n"
+      },
+      "id": "f9b1c836-b435-4fa8-9f4f-e353653c1d4e",
+      "name": "Антидубли и предфильтр слов",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.title }} — {{ $json.contentSnippet || $json.content }} ({{ $json.link }})",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Ты редактор транспортного портала Беларуси NEWSTRANS.BY. Проанализируй новость. Если она НЕ касается общественного транспорта, маршруток, автобусов, перевозок пассажиров, дорожной обстановки, перекрытий или ПДД в Беларуси — ответь строго одним словом: SKIP.\n\nЕсли новость подходит:\n1. Напиши короткую, нейтральную новостную заметку для Telegram (до 600 символов) с понятным заголовком и сутью изменений.\n2. Не используй выдумки, кликбейт, недостоверную информацию и персональные данные.\n3. В конце добавь 2–3 подходящих хештега (#новости #транспорт #минск или #беларусь) и ссылку на источник."
+            }
+          ]
+        }
+      },
+      "id": "393f7bcd-6c94-48b7-bb4b-1af0c304c749",
+      "name": "Редактор DeepSeek",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1680,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "35586deb-d526-4f10-88d4-894e96b8a40f",
+      "name": "DeepSeek Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1,
+      "position": [
+        1744,
+        368
+      ],
+      "credentials": {
+        "deepSeekApi": {
+          "id": "uNWoq9GkykFVes5s",
+          "name": "DeepSeek account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-not-skip",
+              "leftValue": "={{ $json.text }}",
+              "rightValue": "SKIP",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c04f7c5b-c4e3-443a-b0ff-eca791280fba",
+      "name": "Только транспорт?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1968,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "-1005673677408",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✅ Опубликовать в @newstrans_by",
+                    "additionalFields": {
+                      "callback_data": "publish_post"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "disable_web_page_preview": false
+        }
+      },
+      "id": "d5def8c0-a324-4fb5-ab6f-273df29b566d",
+      "name": "В закрытый канал",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2224,
+        64
+      ],
+      "webhookId": "d60e8b45-2a81-4b8a-9049-77ed59a0c194",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "3TuT0XirkFqUIRCP",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "d8d193f5-15b6-44ce-bf55-6b93424138ef",
+      "name": "Слушать нажатие кнопки",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        560
+      ],
+      "webhookId": "d6c59725-dbff-45a5-8dce-40faec7909ad",
+      "credentials": {
+        "telegramApi": {
+          "id": "3TuT0XirkFqUIRCP",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-pub",
+              "leftValue": "={{ $json.callback_query.data }}",
+              "rightValue": "publish_post",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d1f5cbff-fafb-477f-9f3d-fb7c8c761834",
+      "name": "Нажата публикация?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "@newstrans_by",
+        "text": "={{ $json.callback_query.message.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": false
+        }
+      },
+      "id": "6c0b4afc-15ab-4e48-aae4-644d8974ea30",
+      "name": "В основной канал @newstrans_by",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        560
+      ],
+      "webhookId": "45da796c-229c-4fe6-ad44-c61eae18bdff",
+      "credentials": {
+        "telegramApi": {
+          "id": "3TuT0XirkFqUIRCP",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "title": "={{ $('Слушать нажатие кнопки').item.json.callback_query.message.text.split('\\n')[0] }}\n",
+        "additionalFields": {
+          "content": "={{ $('Слушать нажатие кнопки').item.json.callback_query.message.text.split('\\n').slice(1).join('\\n').trim() }}\n",
+          "status": "publish"
+        }
+      },
+      "type": "n8n-nodes-base.wordpress",
+      "typeVersion": 1,
+      "position": [
+        992,
+        560
+      ],
+      "id": "82c2493c-4fc6-4c8c-a247-5e4830b0b592",
+      "name": "Create a post",
+      "credentials": {
+        "wordpressApi": {
+          "id": "Xthela1f0dMfPURA",
+          "name": "Wordpress account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 8
+            }
+          ]
+        }
+      },
+      "id": "12c2c0b6-65c9-411e-9e02-e785bc16129b",
+      "name": "Каждые 8 часов",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -32,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://docs.google.com/spreadsheets/d/1T9QqtkCUyurkfshMftX_C8AHaRaGGQetYjTU2L5j1Gk/export?format=csv&gid=130677752",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        128,
+        144
+      ],
+      "id": "4f6a2358-877b-44cf-a2c0-96538aceef1a",
+      "name": "HTTP Request"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Только активные RSS (35)": {
+      "main": [
+        [
+          {
+            "node": "Чтение 35 RSS лент",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Чтение 35 RSS лент": {
+      "main": [
+        [
+          {
+            "node": "Антидубли и предфильтр слов",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Только активные Telegram (50)": {
+      "main": [
+        [
+          {
+            "node": "Подготовка ссылок t.me/s/",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Подготовка ссылок t.me/s/": {
+      "main": [
+        [
+          {
+            "node": "Загрузка страниц Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Загрузка страниц Telegram": {
+      "main": [
+        [
+          {
+            "node": "Извлечение постов ТГ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Извлечение постов ТГ": {
+      "main": [
+        [
+          {
+            "node": "Антидубли и предфильтр слов",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Антидубли и предфильтр слов": {
+      "main": [
+        [
+          {
+            "node": "Редактор DeepSeek",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Редактор DeepSeek",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Редактор DeepSeek": {
+      "main": [
+        [
+          {
+            "node": "Только транспорт?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Только транспорт?": {
+      "main": [
+        [
+          {
+            "node": "В закрытый канал",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Слушать нажатие кнопки": {
+      "main": [
+        [
+          {
+            "node": "Нажата публикация?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Нажата публикация?": {
+      "main": [
+        [
+          {
+            "node": "В основной канал @newstrans_by",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "В основной канал @newstrans_by": {
+      "main": [
+        [
+          {
+            "node": "Create a post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Каждые 8 часов": {
+      "main": [
+        []
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Только активные RSS (35)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Только активные Telegram (50)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "f1f28100-18e0-4986-bd18-5b0b544eec8a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "58384514a4888eb4a73816d0c90c0c025c48c8e8c8901a505512dcaf1d53d27e"
+  },
+  "nodeGroups": [],
+  "id": "PMbEhPsMPKMkHtfY",
+  "tags": []
+}
