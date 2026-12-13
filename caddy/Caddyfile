@@ -1,0 +1,6 @@
+newstrans.online {
+    reverse_proxy localhost:5678
+    header {
+        X-Content-Type-Options "nosniff"
+    }
+}
