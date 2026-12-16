@@ -1,0 +1,29 @@
+regions:
+  minsk:
+    name: "Минск"
+    overpass_query: 'area["name"="Minsk"]->.a; relation(area.a)["route"]["type"="bus|trolleybus|tram|share_taxi"];'
+    pbf_filter: "route=bus,route=trolleybus,route=tram,route=share_taxi"
+  gomel:
+    name: "Гомельская область"
+    overpass_query: 'area["name"="Gomel Region"]->.a; relation(area.a)["route"]["type"="bus|trolleybus|tram|share_taxi"];'
+    pbf_filter: "route=bus,route=trolleybus,route=tram,route=share_taxi"
+  brest:
+    name: "Брестская область"
+    overpass_query: 'area["name"="Brest Region"]->.a; relation(area.a)["route"]["type"="bus|trolleybus|tram|share_taxi"];'
+    pbf_filter: "route=bus,route=trolleybus,route=tram,route=share_taxi"
+  grodno:
+    name: "Гродненская область"
+    overpass_query: 'area["name"="Grodno Region"]->.a; relation(area.a)["route"]["type"="bus|trolleybus|tram|share_taxi"];'
+    pbf_filter: "route=bus,route=trolleybus,route=tram,route=share_taxi"
+  mogilev:
+    name: "Могилевская область"
+    overpass_query: 'area["name"="Mogilev Region"]->.a; relation(area.a)["route"]["type"="bus|trolleybus|tram|share_taxi"];'
+    pbf_filter: "route=bus,route=trolleybus,route=tram,route=share_taxi"
+  vitebsk:
+    name: "Витебская область"
+    overpass_query: 'area["name"="Vitebsk Region"]->.a; relation(area.a)["route"]["type"="bus|trolleybus|tram|share_taxi"];'
+    pbf_filter: "route=bus,route=trolleybus,route=tram,route=share_taxi"
+  intercity:
+    name: "Межобластные перевозки"
+    overpass_query: 'relation["route"="bus"]["network"~"international|national"]->.a; out geom;'
+    pbf_filter: "route=bus,network=international"
