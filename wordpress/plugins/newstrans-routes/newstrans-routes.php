@@ -212,7 +212,6 @@ class Newstrans_Routes_Plugin {
                 "blob"     => mb_strtolower($num . " " . $r->post_title . " " . $reg_name . " " . $st, "UTF-8"),
             ));
         }
-
         set_transient($cache_key, $items, 15 * MINUTE_IN_SECONDS);
         return $items;
     }
@@ -273,7 +272,7 @@ class Newstrans_Routes_Plugin {
         return ob_get_clean();
     }
 
-  public function render_single_route_content($content) {
+    public function render_single_route_content($content) {
         if (!is_singular("nt_route") || !in_the_loop() || !is_main_query()) return $content;
         $id = get_the_ID();
         $regions_map = $this->get_regions_map();
@@ -285,7 +284,7 @@ class Newstrans_Routes_Plugin {
         $type_slug = (!empty($t_terms) && !is_wp_error($t_terms)) ? $t_terms[0]->slug : ((string)get_post_meta($id, "_nt_transport_type", true) ?: "bus");
         $type_label = isset($types_map[$type_slug]) ? $types_map[$type_slug] : "Маршрут";
         $num = (string)get_post_meta($id, "_nt_number", true);
-	          $carrier = (string)get_post_meta($id, "_nt_carrier", true) ?: $reg_info["carrier"];
+        $carrier = (string)get_post_meta($id, "_nt_carrier", true) ?: $reg_info["carrier"];
         $price = (string)get_post_meta($id, "_nt_price", true);
         $duration = (string)get_post_meta($id, "_nt_duration", true);
         $fwd = array_values(array_filter(array_map("trim", explode("\n", (string)get_post_meta($id, "_nt_stops_fwd", true)))));
@@ -298,8 +297,7 @@ class Newstrans_Routes_Plugin {
         if (!is_array($decoded_coords)) $decoded_coords = array();
 
         ob_start();
-        echo '<link rel="stylesheet" href="https://unpkg.com" crossorigin=""/>';
-        echo '<script src="https://unpkg.com" crossorigin=""></script>';
+        echo '<link rel="stylesheet" href="https://unpkg.com" crossorigin=""/><script src="https://unpkg.com" crossorigin=""></script>';
         echo '<style>.nt-card-wrap{max-width:960px;margin:0 auto;font-family:system-ui,-apple-system,sans-serif}.nt-alert-box{padding:14px 16px;background:#fef3c7;border-left:4px solid #f59e0b;border-radius:8px;margin-bottom:16px;color:#78350f}.nt-sched-grid,.nt-stops-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:18px 0}.nt-sched-box{padding:16px;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0}</style>';
         echo '<div class="nt-card-wrap">';
         if ($al) {
@@ -311,24 +309,27 @@ class Newstrans_Routes_Plugin {
         echo '<p style="color:#475569"><strong>' . esc_html($type_label . ($num !== "" ? " № " . $num : "")) . '</strong> • Регион: ' . esc_html($reg_info["name"]) . ' • Перевозчик: ' . esc_html($carrier);
         if ($duration !== "") echo ' • Время в пути: ' . esc_html($duration);
         if ($price !== "") echo ' • Стоимость: <strong>' . esc_html($price) . '</strong>';
-        echo '</p>';
-        echo '<div class="nt-sched-grid"><div class="nt-sched-box"><h3 style="margin-top:0">🕒 Будни</h3><div style="line-height:1.7;font-family:monospace;font-size:15px">' . esc_html($sw ?: "Уточняется") . '</div></div>';
-        echo '<div class="nt-sched-box"><h3 style="margin-top:0">🗓 Выходные</h3><div style="line-height:1.7;font-family:monospace;font-size:15px">' . esc_html($sk ?: "Уточняется") . '</div></div></div>';
-        echo '<div class="nt-stops-grid"><div><h3>➡️ Прямое направление</h3><ol class="nt-stops-list">';
-        foreach ($fwd as $s) echo '<li>' . esc_html($s) . '</li>';
-        echo '</ol></div>';
-        if ($bwd) {
-            echo '<div><h3>⬅️ Обратное направление</h3><ol>';
-            foreach ($bwd as $s) echo '<li>' . esc_html($s) . '</li>';
-            echo '</ol></div>';
-        }
-        echo '</div><h3>🗺 Схема маршрута на карте</h3><div id="nt-route-map" style="height:400px;border-radius:12px;border:1px solid #cbd5e1;margin-bottom:24px"></div></div>';
-        echo '<script>document.addEventListener("DOMContentLoaded",function(){const el=document.getElementById("nt-route-map");if(!el||typeof L==="undefined")return;const map=L.map("nt-route-map").setView(new Array(53.7098,27.9534),7);L.tileLayer("https://openstreetmap.org{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(map);setTimeout(()=>map.invalidateSize(),300);const pts=' . wp_json_encode($decoded_coords) . ';if(Array.isArray(pts)&&pts.length>0){const ll=new Array();pts.forEach(p=>{const lat=Array.isArray(p)?parseFloat(p[0]):parseFloat(p.lat),lon=Array.isArray(p)?parseFloat(p[1]):parseFloat(p.lon),name=Array.isArray(p)?(p[2]||""):(p.name||"");if(!isNaN(lat)&&!isNaN(lon)){ll.push(new Array(lat,lon));const m=L.circleMarker(new Array(lat,lon),{radius:5,color:"#1d4ed8"}).addTo(map);if(name)m.bindPopup(name);}});if(ll.length>1){const ln=L.polyline(ll,{color:"#2563eb",weight:4}).addTo(map);map.fitBounds(ln.getBounds(),{padding:new Array(20,20)});}else if(ll.length===1)map.setView(ll[0],14);}});</script>';
-        return ob_get_clean();
+### Блок 2 (вставить сразу под Блоком 1 — регистрация API с поддержкой `X-WP-Auth` и закрытие класса):
+	return ob_get_clean();
     }
 
     public function register_api_routes() {
-        $perm = function(){ return current_user_can("edit_posts"); };
+        $perm = function($req) {
+            if (current_user_can("edit_posts")) return true;
+            $raw = $req->get_header("x_wp_auth");
+            if (!$raw) return false;
+            $dec = base64_decode($raw);
+            if (!$dec || strpos($dec, ":") === false) return false;
+            list($u, $p) = explode(":", $dec, 2);
+            $user_obj = get_user_by("login", $u);
+            if (!$user_obj) return false;
+            $auth_user = wp_authenticate_application_password($user_obj, $u, $p);
+            if (!is_wp_error($auth_user) && $auth_user instanceof WP_User && user_can($auth_user, "edit_posts")) {
+                wp_set_current_user($auth_user->ID);
+                return true;
+            }
+            return false;
+        };
         register_rest_route("newstrans/v1", "/upsert-route", array("methods" => "POST", "callback" => array($this, "api_upsert_route"), "permission_callback" => $perm));
         register_rest_route("newstrans/v1", "/upsert-schedules", array("methods" => "POST", "callback" => array($this, "api_upsert_schedules"), "permission_callback" => $perm));
         register_rest_route("newstrans/v1", "/route-alert", array("methods" => "POST", "callback" => array($this, "api_route_alert"), "permission_callback" => $perm));
@@ -390,6 +391,7 @@ class Newstrans_Routes_Plugin {
         $this->clear_catalog_cache();
         return array("status" => "ok", "post_id" => $post_id, "route_uid" => $uid);
     }
+
     public function api_upsert_schedules($req) {
         $p = $req->get_json_params();
         $items = (isset($p["items"]) && is_array($p["items"])) ? $p["items"] : array($p);
@@ -406,18 +408,10 @@ class Newstrans_Routes_Plugin {
                 array_push($not_found, $uid);
                 continue;
             }
-            if (isset($item["sched_work"])) {
-                update_post_meta($post_id, "_nt_sched_work", sanitize_textarea_field((string)$item["sched_work"]));
-            }
-            if (isset($item["sched_wknd"])) {
-                update_post_meta($post_id, "_nt_sched_wknd", sanitize_textarea_field((string)$item["sched_wknd"]));
-            }
-            if (!empty($item["price"])) {
-                update_post_meta($post_id, "_nt_price", sanitize_text_field((string)$item["price"]));
-            }
-            if (!empty($item["duration"])) {
-                update_post_meta($post_id, "_nt_duration", sanitize_text_field((string)$item["duration"]));
-            }
+            if (isset($item["sched_work"])) update_post_meta($post_id, "_nt_sched_work", sanitize_textarea_field((string)$item["sched_work"]));
+            if (isset($item["sched_wknd"])) update_post_meta($post_id, "_nt_sched_wknd", sanitize_textarea_field((string)$item["sched_wknd"]));
+            if (!empty($item["price"])) update_post_meta($post_id, "_nt_price", sanitize_text_field((string)$item["price"]));
+            if (!empty($item["duration"])) update_post_meta($post_id, "_nt_duration", sanitize_text_field((string)$item["duration"]));
             $updated++;
         }
         $this->clear_catalog_cache();
@@ -432,36 +426,23 @@ class Newstrans_Routes_Plugin {
         $type = sanitize_key($p["transport_type"] ?? "");
         $region = sanitize_key($p["region"] ?? "minsk");
         $source = esc_url_raw($p["source_url"] ?? "");
-        $args = array(
-            "post_type" => "nt_route",
-            "post_status" => "publish",
-            "numberposts" => -1,
-            "update_post_meta_cache" => true,
-        );
+        $args = array("post_type" => "nt_route", "post_status" => "publish", "numberposts" => -1, "update_post_meta_cache" => true);
         if ($region !== "" && $region !== "all") {
-            $args["tax_query"] = array(
-                array("taxonomy" => "nt_region", "field" => "slug", "terms" => array($region))
-            );
+            $args["tax_query"] = array(array("taxonomy" => "nt_region", "field" => "slug", "terms" => array($region)));
         }
         $all_routes = get_posts($args);
         $targets = array();
         foreach ($routes as $r) {
             $norm = $this->normalize_route_number($r);
-            if ($norm !== "") {
-                $targets[$norm] = true;
-            }
+            if ($norm !== "") $targets[$norm] = true;
         }
         $cnt = 0;
         foreach ($all_routes as $item) {
             $item_num = $this->normalize_route_number(get_post_meta($item->ID, "_nt_number", true));
-            if (!isset($targets[$item_num])) {
-                continue;
-            }
+            if (!isset($targets[$item_num])) continue;
             if ($type !== "") {
                 $it = (string)get_post_meta($item->ID, "_nt_transport_type", true);
-                if ($it !== "" && $it !== $type) {
-                    continue;
-                }
+                if ($it !== "" && $it !== $type) continue;
             }
             update_post_meta($item->ID, "_nt_alert_text", $text);
             update_post_meta($item->ID, "_nt_alert_until", $until);
@@ -473,5 +454,3 @@ class Newstrans_Routes_Plugin {
     }
 }
 new Newstrans_Routes_Plugin();
-
-    
